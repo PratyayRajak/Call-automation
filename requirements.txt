@@ -1,0 +1,20 @@
+fastapi
+uvicorn
+python-multipart
+twilio
+python-dotenv
+httpx
+websockets
+jinja2
+# New dependencies for LangGraph + Deepgram + RAG pipeline
+deepgram-sdk~=3.11.0
+elevenlabs>=1.0.0
+langgraph>=0.2.0
+langchain>=0.3.0
+langchain-core>=0.3.0
+typing-extensions>=4.9.0
+# ChromaDB RAG (local, no cloud)
+chromadb>=0.5.0
+sentence-transformers>=3.0.0
+# Pydantic v2 is required by langchain/langgraph
+pydantic>=2.0.0

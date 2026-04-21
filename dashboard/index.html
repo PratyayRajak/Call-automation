@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambitio · Lead Intelligence Dashboard</title>
+  <meta name="description" content="AI voice call lead qualification dashboard for Ambitio admissions counselling." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Design Tokens ─── */
+    :root {
+      --bg:         #0a0d14;
+      --bg2:        #111827;
+      --bg3:        #1a2235;
+      --border:     rgba(255,255,255,0.07);
+      --primary:    #6366f1;
+      --primary-b:  #818cf8;
+      --accent:     #06b6d4;
+      --success:    #10b981;
+      --warn:       #f59e0b;
+      --danger:     #ef4444;
+      --text:       #f1f5f9;
+      --muted:      #64748b;
+      --card-glow:  0 0 40px rgba(99,102,241,0.08);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{
+      font-family:'Inter',sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    /* ─── Background gradient orbs ─── */
+    body::before{
+      content:'';
+      position:fixed;top:0;left:0;right:0;bottom:0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 0%,rgba(99,102,241,0.12) 0%,transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 100%,rgba(6,182,212,0.08) 0%,transparent 55%);
+      pointer-events:none;z-index:0;
+    }
+
+    /* ─── Layout ─── */
+    .container{max-width:1400px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+    /* ─── Header ─── */
+    header{
+      padding:24px 0;
+      border-bottom:1px solid var(--border);
+      backdrop-filter:blur(12px);
+      position:sticky;top:0;z-index:100;
+      background:rgba(10,13,20,0.85);
+    }
+    .header-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand-icon{
+      width:40px;height:40px;border-radius:10px;
+      background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:flex;align-items:center;justify-content:center;
+      font-size:18px;box-shadow:0 4px 20px rgba(99,102,241,0.4);
+    }
+    .brand-name{font-size:1.2rem;font-weight:700;letter-spacing:-0.02em}
+    .brand-sub{font-size:0.75rem;color:var(--muted);font-weight:400}
+
+    /* ─── Trigger call panel ─── */
+    .trigger-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .trigger-input{
+      background:var(--bg3);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:10px 16px;
+      color:var(--text);
+      font-size:0.875rem;
+      font-family:inherit;
+      width:220px;
+      outline:none;
+      transition:border-color .2s,box-shadow .2s;
+    }
+    .trigger-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,0.15)}
+    .trigger-input::placeholder{color:var(--muted)}
+    .btn{
+      padding:10px 20px;border-radius:10px;border:none;
+      font-family:inherit;font-weight:600;font-size:0.875rem;
+      cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px;
+    }
+    .btn-primary{
+      background:linear-gradient(135deg,var(--primary),#4f46e5);
+      color:#fff;
+      box-shadow:0 4px 15px rgba(99,102,241,0.35);
+    }
+    .btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(99,102,241,0.45)}
+    .btn-primary:active{transform:translateY(0)}
+    .btn-sm{padding:6px 14px;font-size:0.8rem}
+    .btn-ghost{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+    .btn-ghost:hover{background:var(--bg2);border-color:var(--primary)}
+
+    /* ─── Stats bar ─── */
+    .stats-bar{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+      gap:16px;
+      padding:24px 0;
+    }
+    .stat-card{
+      background:var(--bg2);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:20px;
+      transition:transform .2s,box-shadow .2s;
+    }
+    .stat-card:hover{transform:translateY(-2px);box-shadow:var(--card-glow)}
+    .stat-label{font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+    .stat-value{font-size:2rem;font-weight:800;letter-spacing:-0.03em;margin-top:4px;line-height:1}
+    .stat-value.green{color:var(--success)}
+    .stat-value.amber{color:var(--warn)}
+    .stat-value.red{color:var(--danger)}
+    .stat-value.blue{color:var(--accent)}
+
+    /* ─── Section title ─── */
+    .section-title{
+      font-size:1rem;font-weight:600;color:var(--text);
+      padding:16px 0 12px;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .badge{
+      padding:4px 10px;border-radius:20px;
+      font-size:0.7rem;font-weight:600;letter-spacing:.03em;
+    }
+
+    /* ─── Table ─── */
+    .table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--border);background:var(--bg2)}
+    table{width:100%;border-collapse:collapse;min-width:700px}
+    thead tr{background:var(--bg3);border-bottom:1px solid var(--border)}
+    th{padding:14px 18px;text-align:left;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+    tbody tr{border-bottom:1px solid var(--border);transition:background .15s;cursor:pointer}
+    tbody tr:last-child{border-bottom:none}
+    tbody tr:hover{background:rgba(99,102,241,0.06)}
+    tbody tr.active-row{background:rgba(99,102,241,0.12)!important}
+    td{padding:14px 18px;font-size:0.87rem;vertical-align:middle}
+    .phone-cell{font-family:monospace;font-size:0.82rem;color:var(--primary-b)}
+
+    /* ─── Intent badges ─── */
+    .intent{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:0.75rem;font-weight:600}
+    .intent-high{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)}
+    .intent-low{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3)}
+    .intent-info{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)}
+
+    /* ─── Score bar ─── */
+    .score-cell{display:flex;align-items:center;gap:10px}
+    .score-num{font-weight:700;font-size:0.95rem;min-width:32px}
+    .score-bar-wrap{flex:1;height:6px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;min-width:60px}
+    .score-bar{height:100%;border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+    /* ─── Detail panel ─── */
+    .detail-panel{
+      display:none;
+      background:var(--bg3);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:24px;
+      margin-top:24px;
+      animation:slideDown .25s ease;
+    }
+    .detail-panel.open{display:block}
+    @keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+    @media(max-width:768px){.detail-grid{grid-template-columns:1fr}}
+
+    .detail-section{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px}
+    .detail-section h3{font-size:0.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+    .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .profile-item{display:flex;flex-direction:column;gap:4px}
+    .profile-label{font-size:0.7rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+    .profile-value{font-size:0.88rem;font-weight:600;color:var(--text)}
+    .profile-value.unknown{color:var(--muted);font-weight:400;font-style:italic}
+
+    .transcript-box{
+      background:var(--bg);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:14px;
+      max-height:280px;
+      overflow-y:auto;
+      font-size:0.82rem;
+      line-height:1.7;
+      scrollbar-width:thin;
+      scrollbar-color:var(--border) transparent;
+    }
+    .t-line{margin-bottom:8px;padding:6px 10px;border-radius:8px}
+    .t-aria{background:rgba(99,102,241,0.08);border-left:3px solid var(--primary)}
+    .t-student{background:rgba(6,182,212,0.06);border-left:3px solid var(--accent)}
+    .t-speaker{font-weight:700;font-size:0.72rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+    .t-aria .t-speaker{color:var(--primary-b)}
+    .t-student .t-speaker{color:var(--accent)}
+
+    .action-banner{
+      display:flex;align-items:center;gap:12px;
+      padding:14px 18px;border-radius:12px;
+      background:linear-gradient(135deg,rgba(99,102,241,0.15),rgba(6,182,212,0.1));
+      border:1px solid rgba(99,102,241,0.25);
+      font-size:0.88rem;font-weight:500;
+      margin-top:16px;
+    }
+    .summary-text{font-size:0.87rem;line-height:1.65;color:var(--text);margin-top:8px;padding:12px;background:var(--bg);border-radius:10px;border:1px solid var(--border)}
+
+    /* ─── Empty / loading / error states ─── */
+    .empty-state{
+      text-align:center;padding:60px 24px;color:var(--muted);
+    }
+    .empty-icon{font-size:3rem;margin-bottom:16px;opacity:.5}
+    .empty-state p{font-size:0.9rem}
+    .spinner{
+      width:24px;height:24px;border:3px solid var(--border);
+      border-top-color:var(--primary);border-radius:50%;
+      animation:spin .7s linear infinite;display:inline-block;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ─── Toast ─── */
+    #toast{
+      position:fixed;bottom:24px;right:24px;
+      background:var(--bg2);border:1px solid var(--border);
+      border-radius:12px;padding:14px 20px;
+      font-size:0.875rem;font-weight:500;
+      box-shadow:0 8px 32px rgba(0,0,0,0.4);
+      transform:translateY(80px);opacity:0;
+      transition:all .3s cubic-bezier(.4,0,.2,1);
+      z-index:1000;display:flex;align-items:center;gap:10px;
+    }
+    #toast.show{transform:translateY(0);opacity:1}
+
+    /* ─── Refresh btn ─── */
+    .refresh-dot{
+      width:8px;height:8px;border-radius:50%;
+      background:var(--success);display:inline-block;
+      animation:pulse 2s infinite;
+    }
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════ Header ═══ -->
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🎓</div>
+        <div>
+          <div class="brand-name">Ambitio Lead Intelligence</div>
+          <div class="brand-sub">AI Voice Agent · Real-time Student Qualification</div>
+        </div>
+      </div>
+
+      <!-- Trigger call -->
+      <div class="trigger-panel">
+        <span class="refresh-dot" title="Live data"></span>
+        <input
+          id="phoneInput"
+          class="trigger-input"
+          type="tel"
+          placeholder="+91 98765 43210"
+          aria-label="Phone number to call"
+        />
+        <button class="btn btn-primary" id="callBtn" onclick="triggerCall()">
+          📞 Start Call
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="loadCalls()" title="Refresh results">
+          ↻ Refresh
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container" style="padding-top:24px;padding-bottom:60px">
+
+  <!-- ═══════════════════════════ Stats Bar ═══ -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card">
+      <div class="stat-label">Total Calls</div>
+      <div class="stat-value blue" id="statTotal">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🟢 High Intent</div>
+      <div class="stat-value green" id="statHigh">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🟡 Need More Info</div>
+      <div class="stat-value amber" id="statMid">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">🔴 Low Intent</div>
+      <div class="stat-value red" id="statLow">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Lead Score</div>
+      <div class="stat-value" id="statAvg">—</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════ Calls Table ═══ -->
+  <div class="section-title">
+    <span>📋 Call Results</span>
+    <span id="callCount" class="badge" style="background:rgba(99,102,241,0.15);color:var(--primary-b)">Loading…</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Phone</th>
+          <th>Date & Time</th>
+          <th>Duration</th>
+          <th>Intent</th>
+          <th>Lead Score</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="callsBody">
+        <tr><td colspan="6"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══════════════════════════ Detail Panel ═══ -->
+  <div class="detail-panel" id="detailPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 id="detailTitle" style="font-size:1.1rem;font-weight:700">Call Detail</h2>
+      <button class="btn btn-ghost btn-sm" onclick="closeDetail()">✕ Close</button>
+    </div>
+
+    <div class="detail-grid">
+      <!-- Profile card -->
+      <div class="detail-section">
+        <h3>🎓 Student Profile</h3>
+        <div class="profile-grid" id="profileGrid"><!-- JS fills this --></div>
+      </div>
+
+      <!-- Score & action -->
+      <div class="detail-section">
+        <h3>🎯 Lead Score & Action</h3>
+        <div id="scoreDetail"></div>
+        <div class="action-banner" id="actionBanner" style="margin-top:14px">
+          <!-- JS fills this -->
+        </div>
+        <h3 style="margin-top:18px">📝 AI Call Summary</h3>
+        <div class="summary-text" id="callSummaryText"></div>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div class="detail-section" style="margin-top:4px">
+      <h3>💬 Full Conversation Transcript</h3>
+      <div class="transcript-box" id="transcriptBox"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast notification -->
+<div id="toast"><span id="toastIcon"></span><span id="toastMsg"></span></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  State
+// ══════════════════════════════════════════════════════
+let allCalls = [];
+let openRowId = null;
+
+// ══════════════════════════════════════════════════════
+//  Boot
+// ══════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  loadCalls();
+  setInterval(loadCalls, 30_000); // auto-refresh every 30s
+});
+
+// ══════════════════════════════════════════════════════
+//  Load calls from /calls API
+// ══════════════════════════════════════════════════════
+async function loadCalls() {
+  try {
+    const res  = await fetch('/calls');
+    const data = await res.json();
+    allCalls   = data.results || [];
+    renderStats(allCalls);
+    renderTable(allCalls);
+  } catch (e) {
+    showToast('⚠️', 'Failed to load call results. Is the server running?', true);
+    renderError();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  Render stats bar
+// ══════════════════════════════════════════════════════
+function renderStats(calls) {
+  const total = calls.length;
+  const high  = calls.filter(c => c.intent === 'High').length;
+  const low   = calls.filter(c => c.intent === 'Low').length;
+  const mid   = calls.filter(c => c.intent === 'Need More Info').length;
+  const avg   = total
+    ? Math.round(calls.reduce((s,c) => s + (c.lead_score||0), 0) / total)
+    : 0;
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statHigh').textContent  = high;
+  document.getElementById('statMid').textContent   = mid;
+  document.getElementById('statLow').textContent   = low;
+  document.getElementById('statAvg').textContent   = total ? avg + '/100' : '—';
+  document.getElementById('callCount').textContent = `${total} call${total!==1?'s':''}`;
+}
+
+// ══════════════════════════════════════════════════════
+//  Render calls table
+// ══════════════════════════════════════════════════════
+function renderTable(calls) {
+  const tbody = document.getElementById('callsBody');
+  if (!calls.length) {
+    tbody.innerHTML = `<tr><td colspan="6">
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <p>No call results yet. Trigger a call to get started!</p>
+      </div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = calls.map((c, i) => {
+    const id       = c._id || i;
+    const phone    = c.phone_number || '—';
+    const dateStr  = formatDate(c.timestamp);
+    const dur      = c.call_duration_sec ? `${c.call_duration_sec}s` : '—';
+    const intent   = c.intent || 'Unknown';
+    const score    = c.lead_score ?? 0;
+    const action   = c.recommended_action || '—';
+
+    return `<tr data-id="${id}" onclick="toggleDetail('${id}', ${i})">
+      <td class="phone-cell">${escHtml(phone)}</td>
+      <td>${dateStr}</td>
+      <td>${dur}</td>
+      <td>${intentBadge(intent)}</td>
+      <td>${scorePill(score)}</td>
+      <td><span style="font-size:0.8rem;color:var(--muted)">${escHtml(action)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function intentBadge(intent) {
+  const map = {
+    'High':          ['intent-high', '🟢'],
+    'Low':           ['intent-low',  '🔴'],
+    'Need More Info':['intent-info', '🟡'],
+  };
+  const [cls, dot] = map[intent] || ['intent-info', '⚪'];
+  return `<span class="intent ${cls}">${dot} ${escHtml(intent)}</span>`;
+}
+
+function scorePill(score) {
+  const color = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#ef4444';
+  return `<div class="score-cell">
+    <span class="score-num" style="color:${color}">${score}</span>
+    <div class="score-bar-wrap">
+      <div class="score-bar" style="width:${score}%;background:${color}"></div>
+    </div>
+  </div>`;
+}
+
+function renderError() {
+  document.getElementById('callsBody').innerHTML = `<tr><td colspan="6">
+    <div class="empty-state"><div class="empty-icon">❌</div><p>Could not load results.</p></div>
+  </td></tr>`;
+}
+
+// ══════════════════════════════════════════════════════
+//  Toggle detail panel
+// ══════════════════════════════════════════════════════
+function toggleDetail(id, idx) {
+  // De-highlight previous row
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('active-row'));
+
+  if (openRowId === id) {
+    closeDetail();
+    return;
+  }
+
+  openRowId = id;
+  const call = allCalls[idx];
+  if (!call) return;
+
+  // Highlight row
+  const row = document.querySelector(`tr[data-id="${id}"]`);
+  if (row) row.classList.add('active-row');
+
+  renderDetail(call);
+  document.getElementById('detailPanel').classList.add('open');
+  document.getElementById('detailPanel').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function closeDetail() {
+  openRowId = null;
+  document.getElementById('detailPanel').classList.remove('open');
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('active-row'));
+}
+
+// ══════════════════════════════════════════════════════
+//  Render detail panel content
+// ══════════════════════════════════════════════════════
+function renderDetail(call) {
+  const profile = call.extracted_profile || call.intent_signals || {};
+  const phone   = call.phone_number || '—';
+  const score   = call.lead_score ?? 0;
+  const intent  = call.intent || '—';
+  const action  = call.recommended_action || '—';
+  const summary = call.call_summary || 'No summary available.';
+  const reason  = call.score_reason || '';
+  const transcript = call.transcript || '';
+
+  document.getElementById('detailTitle').textContent = `📞 ${phone} — ${formatDate(call.timestamp)}`;
+
+  // Profile grid
+  const fields = [
+    ['Program',  profile.program],
+    ['Country',  profile.country],
+    ['Timeline', profile.timeline],
+    ['Score',    profile.test_score],
+    ['Budget',   profile.budget],
+    ['Duration', call.call_duration_sec ? call.call_duration_sec + 's' : null],
+  ];
+  document.getElementById('profileGrid').innerHTML = fields.map(([lbl, val]) =>
+    `<div class="profile-item">
+      <div class="profile-label">${lbl}</div>
+      <div class="profile-value ${!val||val==='unknown'?'unknown':''}">${escHtml(val||'Not collected')}</div>
+    </div>`
+  ).join('');
+
+  // Score detail
+  const scoreColor = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#ef4444';
+  document.getElementById('scoreDetail').innerHTML = `
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+      <div style="font-size:3rem;font-weight:800;color:${scoreColor};line-height:1">${score}</div>
+      <div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px">Lead Score / 100</div>
+        ${intentBadge(intent)}
+      </div>
+    </div>
+    <div style="height:8px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin-bottom:10px">
+      <div style="height:100%;width:${score}%;background:${scoreColor};border-radius:99px;transition:width .8s"></div>
+    </div>
+    <div style="font-size:0.82rem;color:var(--muted)">${escHtml(reason)}</div>
+  `;
+
+  // Action banner
+  const actionIcon = action.includes('Assign') ? '🚀' : action.includes('nurture') ? '📬' : '🚫';
+  document.getElementById('actionBanner').innerHTML = `<span style="font-size:1.3rem">${actionIcon}</span> ${escHtml(action)}`;
+
+  // Summary
+  document.getElementById('callSummaryText').textContent = summary;
+
+  // Transcript
+  const tbox = document.getElementById('transcriptBox');
+  if (!transcript) {
+    tbox.innerHTML = '<span style="color:var(--muted);font-style:italic">No transcript captured.</span>';
+  } else {
+    const lines = transcript.split('\n').filter(Boolean);
+    tbox.innerHTML = lines.map(line => {
+      const isAria = line.startsWith('Aria:');
+      const cls    = isAria ? 't-aria' : 't-student';
+      const [speaker, ...rest] = line.split(': ');
+      return `<div class="t-line ${cls}">
+        <div class="t-speaker">${escHtml(speaker)}</div>
+        <div>${escHtml(rest.join(': '))}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  Trigger outbound call
+// ══════════════════════════════════════════════════════
+async function triggerCall() {
+  const phone = document.getElementById('phoneInput').value.trim();
+  if (!phone) { showToast('⚠️', 'Please enter a phone number.', true); return; }
+
+  const btn = document.getElementById('callBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Calling…';
+
+  try {
+    const res  = await fetch('/trigger-call', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({phone_number: phone}),
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      showToast('✅', `Call initiated to ${phone} (SID: ${data.call_sid || '?'})`);
+      document.getElementById('phoneInput').value = '';
+    } else {
+      showToast('❌', data.detail || 'Failed to trigger call.', true);
+    }
+  } catch (e) {
+    showToast('❌', 'Network error — is the server running?', true);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '📞 Start Call';
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  Helpers
+// ══════════════════════════════════════════════════════
+function formatDate(ts) {
+  if (!ts) return '—';
+  // ts format: 20260420_103045  OR  ISO string
+  try {
+    if (/^\d{8}_\d{6}$/.test(ts)) {
+      const [d,t] = ts.split('_');
+      const dt = new Date(`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}T${t.slice(0,2)}:${t.slice(2,4)}:${t.slice(4,6)}Z`);
+      return dt.toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    }
+    return new Date(ts).toLocaleString('en-IN');
+  } catch { return ts; }
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function showToast(icon, msg, isError = false) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toastIcon').textContent = icon;
+  document.getElementById('toastMsg').textContent  = msg;
+  toast.style.borderColor = isError ? 'rgba(239,68,68,0.4)' : 'rgba(16,185,129,0.3)';
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
+}
+</script>
+</body>
+</html>

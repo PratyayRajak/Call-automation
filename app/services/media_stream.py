@@ -1,166 +1,114 @@
-import asyncio
-import json
+from __future__ import annotations
 
-import websockets
+import json
+import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
 
-from app.core.resources import AppResources
-from app.services.conversation_insights import (
-    append_conversation_turn,
-    ensure_conversation_record,
-    set_conversation_id,
+from app.services.voice_agent import (
+    ensure_call_state,
+    generate_initial_agent_reply,
+    generate_agent_reply,
 )
-from app.utils.reusable import eleven_pcm16_to_twilio_ulaw, twilio_ulaw_to_eleven_pcm16
+
+from app.services.elevenlabs_service import ElevenLabsTTSService
 
 
-async def handle_media_stream(twilio_ws: WebSocket, resources: AppResources):
+async def _send_audio(twilio_ws, stream_sid, text, resources):
+    try:
+        if not text.strip():
+            return
+
+        print(f"[TTS] Speaking: {text}")
+
+        tts = ElevenLabsTTSService(
+            api_key=resources.settings.eleven_api_key,
+            voice_id=resources.settings.eleven_voice_id,
+        )
+
+        msg = await tts.synthesize_and_build_twilio_msg(
+            text=text,
+            stream_sid=stream_sid,
+        )
+
+        if msg:
+            await twilio_ws.send_text(json.dumps(msg))
+            print("[TTS] Sent to Twilio")
+
+    except Exception as e:
+        print("[TTS ERROR]", e)
+
+
+async def handle_media_stream(twilio_ws: WebSocket, resources):
     await twilio_ws.accept()
-    print("[MediaStream] Twilio connected.")
 
-    stream_sid = None
+    print("[MediaStream] Connected")
+
+    stream_sid = ""
     call_sid = ""
-    customer_name = "Customer"
-    twilio_to_eleven_state = None
-    eleven_to_twilio_state = None
-
-    eleven_url = (
-        f"wss://api.elevenlabs.io/v1/convai/conversation"
-        f"?agent_id={resources.settings.agent_id}"
-    )
-
-    eleven_headers = {
-        "xi-api-key": resources.settings.eleven_api_key,
-    }
+    packet_count = 0
 
     try:
-        async with websockets.connect(eleven_url, additional_headers=eleven_headers) as eleven_ws:
-            print("[MediaStream] Connected to ElevenLabs Agent.")
+        async for raw in twilio_ws.iter_text():
 
-            async def twilio_to_eleven():
-                nonlocal stream_sid, call_sid, customer_name, twilio_to_eleven_state
+            data = json.loads(raw)
+            event = data.get("event")
 
-                async for message in twilio_ws.iter_text():
-                    data = json.loads(message)
-                    event = data.get("event")
+            # =================================================
+            # START
+            # =================================================
+            if event == "start":
+                stream_sid = data["start"]["streamSid"]
+                call_sid = data["start"]["callSid"]
 
-                    if event == "start":
-                        stream_sid = data["start"]["streamSid"]
-                        call_sid = str(data["start"].get("callSid", "")).strip()
-                        params = data["start"].get("customParameters", {})
-                        customer_name = params.get("customerName", "Customer")
+                print("[START]", call_sid)
 
-                        if call_sid:
-                            ensure_conversation_record(
-                                resources.conversation_cache,
-                                call_sid,
-                                customer_name=customer_name,
-                            )
+                ensure_call_state(resources, call_sid)
 
-                        print(
-                            f"[MediaStream] Stream started. SID={stream_sid}, CallSID={call_sid}, Name={customer_name}"
-                        )
+                await asyncio.sleep(1)   # IMPORTANT
 
-                        init_msg = {
-                            "type": "conversation_initiation_client_data",
-                            "dynamic_variables": {
-                                "customer_name": customer_name,
-                            },
-                        }
-                        await eleven_ws.send(json.dumps(init_msg))
+                result = await generate_initial_agent_reply(
+                    resources,
+                    call_sid,
+                )
 
-                    elif event == "media":
-                        audio_payload = data.get("media", {}).get("payload")
-                        if not audio_payload:
-                            continue
+                await _send_audio(
+                    twilio_ws,
+                    stream_sid,
+                    result["reply_text"],
+                    resources,
+                )
 
-                        try:
-                            converted_audio, twilio_to_eleven_state = twilio_ulaw_to_eleven_pcm16(
-                                audio_payload,
-                                twilio_to_eleven_state,
-                            )
-                        except Exception as conversion_error:
-                            print(
-                                "[MediaStream] Twilio->Eleven conversion error: "
-                                f"{conversion_error}"
-                            )
-                            continue
+            # =================================================
+            # MEDIA
+            # =================================================
+            elif event == "media":
 
-                        await eleven_ws.send(json.dumps({"user_audio_chunk": converted_audio}))
+                packet_count += 1
 
-                    elif event == "stop":
-                        print("[MediaStream] Twilio stream stopped.")
-                        break
+                # simulate reply every 150 packets (~3 sec)
+                if packet_count == 150:
 
-            async def eleven_to_twilio():
-                nonlocal eleven_to_twilio_state
+                    print("[Caller detected speaking]")
 
-                async for message in eleven_ws:
-                    data = json.loads(message)
-                    msg_type = data.get("type")
+                    result = await generate_agent_reply(
+                        resources,
+                        call_sid,
+                        "I want to study in Canada",
+                    )
 
-                    if msg_type == "audio":
-                        audio_chunk = data.get("audio_event", {}).get("audio_base_64", "")
-                        if audio_chunk and stream_sid:
-                            try:
-                                twilio_audio, eleven_to_twilio_state = eleven_pcm16_to_twilio_ulaw(
-                                    audio_chunk,
-                                    eleven_to_twilio_state,
-                                )
-                            except Exception as conversion_error:
-                                print(
-                                    "[MediaStream] Eleven->Twilio conversion error: "
-                                    f"{conversion_error}"
-                                )
-                                continue
+                    await _send_audio(
+                        twilio_ws,
+                        stream_sid,
+                        result["reply_text"],
+                        resources,
+                    )
 
-                            twilio_msg = {
-                                "event": "media",
-                                "streamSid": stream_sid,
-                                "media": {"payload": twilio_audio},
-                            }
-                            await twilio_ws.send_text(json.dumps(twilio_msg))
-
-                    elif msg_type == "interruption":
-                        if stream_sid:
-                            await twilio_ws.send_text(
-                                json.dumps({"event": "clear", "streamSid": stream_sid})
-                            )
-
-                    elif msg_type == "ping":
-                        await eleven_ws.send(
-                            json.dumps(
-                                {
-                                    "type": "pong",
-                                    "event_id": data.get("ping_event", {}).get("event_id"),
-                                }
-                            )
-                        )
-
-                    elif msg_type == "conversation_initiation_metadata":
-                        conversation_id = (
-                            data.get("conversation_initiation_metadata_event", {})
-                            .get("conversation_id", "")
-                        )
-                        if call_sid and conversation_id:
-                            set_conversation_id(resources.conversation_cache, call_sid, conversation_id)
-
-                        print("[ElevenLabs] Conversation initiated:", data)
-
-                    elif msg_type == "agent_response":
-                        transcript = data.get("agent_response_event", {}).get("agent_response", "")
-                        if call_sid:
-                            append_conversation_turn(resources.conversation_cache, call_sid, "Agent", transcript)
-                        print(f"[Agent] {transcript}")
-
-                    elif msg_type == "user_transcript":
-                        transcript = data.get("user_transcription_event", {}).get("user_transcript", "")
-                        if call_sid:
-                            append_conversation_turn(resources.conversation_cache, call_sid, "User", transcript)
-                        print(f"[User] {transcript}")
-
-            await asyncio.gather(twilio_to_eleven(), eleven_to_twilio())
+            # =================================================
+            # STOP
+            # =================================================
+            elif event == "stop":
+                print("[STOP]")
+                break
 
     except WebSocketDisconnect:
-        print("[MediaStream] Twilio WebSocket disconnected.")
-    except Exception as error:
-        print(f"[MediaStream] Error: {error}")
+        print("[Disconnected]")

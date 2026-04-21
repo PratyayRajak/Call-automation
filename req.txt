@@ -1,7 +1,1 @@
-fastapi 
-uvicorn 
-twilio 
-python-dotenv 
-httpx 
-websockets
-jinja2
+-r requirements.txt

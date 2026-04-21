@@ -4,7 +4,6 @@ from urllib.parse import quote
 from app.core.resources import AppResources
 from app.services.call_logs import (
     get_retry_count,
-    has_answered_today,
     save_call_log,
     update_call_log_relevance,
 )
@@ -175,10 +174,13 @@ async def execute_tracked_call(
         }, 400
 
     retry_count = get_retry_count(resources.settings.call_log_db_path, normalized_number)
+    max_calls_per_day = max(1, int(resources.settings.max_calls_per_number_per_day))
 
-    if has_answered_today(resources.settings.call_log_db_path, normalized_number) and not force_retry:
+    if retry_count >= max_calls_per_day:
         skipped_at = utc_now_iso()
-        conversation_data = _empty_conversation_payload("Call was skipped because contact already answered today.")
+        conversation_data = _empty_conversation_payload(
+            f"Call was skipped because this number already reached the daily limit of {max_calls_per_day} calls."
+        )
         skip_entry = {
             "name": safe_name,
             "phone": normalized_number,
@@ -186,13 +188,13 @@ async def execute_tracked_call(
             "start_time": skipped_at,
             "end_time": skipped_at,
             "duration": 0,
-            "raw_twilio_status": "skipped-answered-today",
+            "raw_twilio_status": "skipped-daily-limit",
             "final_category": "Skipped",
             "retry_count": retry_count,
             "event_timestamp": skipped_at,
             "status_timeline": [
                 {
-                    "status": "skipped-answered-today",
+                    "status": "skipped-daily-limit",
                     "source": "system",
                     "timestamp": skipped_at,
                 }
@@ -201,18 +203,18 @@ async def execute_tracked_call(
             "conversation_id": conversation_data["conversation_id"],
             "conversation_summary": conversation_data["conversation_summary"],
             "conversation_transcript": conversation_data["conversation_transcript"],
-            "notes": "Skipped because contact already answered today",
+            "notes": f"Skipped because daily call limit ({max_calls_per_day}) was reached",
         }
         save_call_log(resources.settings.call_log_db_path, skip_entry)
 
         return {
             "status": "skipped",
-            "message": "Skipped: already answered today.",
+            "message": f"Skipped: daily call limit reached ({max_calls_per_day}).",
             "sid": "",
             "number": normalized_number,
             "name": safe_name,
             "description": normalized_description,
-            "raw_twilio_status": "skipped-answered-today",
+            "raw_twilio_status": "skipped-daily-limit",
             "final_category": "Skipped",
             "contact_status": "skipped",
             "retry_count": retry_count,
